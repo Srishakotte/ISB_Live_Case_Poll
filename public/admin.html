@@ -123,7 +123,9 @@
     }
     $('showKey').onchange = (e) => ($('keyInput').type = e.target.checked ? 'text' : 'password');
     $('loginBtn').onclick = () => tryLogin($('keyInput').value.trim());
-    $('keyInput').onkeydown = (e) => e.key === 'Enter' && $('loginBtn').click();
+    $('keyInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') $('loginBtn').click();
+    });
     tryLogin(adminKey);
 
     async function run(errId, fn) {
