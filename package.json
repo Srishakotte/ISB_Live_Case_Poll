@@ -1,0 +1,17 @@
+{
+  "name": "case-poll",
+  "version": "1.0.0",
+  "description": "Live class poll for case discussions: students vote on phones, results show on the projector",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/pollStore.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "qrcode": "^1.5.4"
+  }
+}

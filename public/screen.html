@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Case Poll - Results</title>
+  <link rel="stylesheet" href="/common.css" />
+  <style>
+    body { min-height: 100vh; }
+    .layout { display: grid; grid-template-columns: 1fr 300px; gap: 40px; padding: 40px 48px; min-height: 100vh; }
+    h1 { font-size: clamp(1.8rem, 3.2vw, 3rem); margin: 14px 0 32px; line-height: 1.2; }
+    .bars { gap: 26px; }
+    .bar-row .bar-label { font-size: clamp(1.1rem, 1.8vw, 1.7rem); }
+    .bar-track { height: 44px; }
+    .total { margin-top: 30px; font-size: 1.4rem; }
+    .join { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; text-align: center; align-self: start; }
+    .join img { width: 100%; height: auto; }
+    .join .url { font-weight: 700; word-break: break-all; margin-top: 8px; font-size: 1.05rem; }
+    .waiting { font-size: 2rem; margin-top: 30vh; }
+    .hide-qr .layout { grid-template-columns: 1fr; }
+    .hide-qr .join { display: none; }
+    .toggle { position: fixed; bottom: 12px; right: 14px; padding: 6px 10px; font-size: 0.8rem; }
+    @media (max-width: 800px) { .layout { grid-template-columns: 1fr; padding: 20px; } }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <section id="results"><p class="waiting muted">Waiting for a poll...</p></section>
+    <aside class="join">
+      <div class="muted">Vote on your phone</div>
+      <img id="qr" alt="QR code to vote" />
+      <div class="url" id="joinUrl"></div>
+    </aside>
+  </div>
+  <button class="secondary toggle" id="toggleQr">Hide QR</button>
+
+  <script src="/shared.js"></script>
+  <script>
+    const results = document.getElementById('results');
+
+    api('/api/qr').then(({ url, dataUrl }) => {
+      document.getElementById('qr').src = dataUrl;
+      document.getElementById('joinUrl').textContent = url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+    });
+
+    document.getElementById('toggleQr').onclick = (e) => {
+      const hidden = document.body.classList.toggle('hide-qr');
+      e.target.textContent = hidden ? 'Show QR' : 'Hide QR';
+    };
+
+    let shownPollId = null;
+    connectLive((state) => {
+      const poll = state.poll;
+      if (!poll) {
+        shownPollId = null;
+        results.innerHTML = '<p class="waiting muted">Waiting for a poll...</p>';
+        return;
+      }
+      if (shownPollId !== poll.id) {
+        shownPollId = poll.id;
+        results.innerHTML = `
+          <span class="badge" id="status"></span>
+          <h1>${escapeHtml(poll.question)}</h1>
+          <div class="bars" id="bars"></div>
+          <div class="total muted" id="total"></div>`;
+      }
+      const badge = document.getElementById('status');
+      badge.className = 'badge ' + poll.status;
+      badge.textContent = poll.status === 'open' ? 'Voting open' : 'Voting closed';
+      renderBars(document.getElementById('bars'), poll);
+      document.getElementById('total').textContent = `${poll.totalVotes} vote${poll.totalVotes === 1 ? '' : 's'}`;
+    });
+  </script>
+</body>
+</html>

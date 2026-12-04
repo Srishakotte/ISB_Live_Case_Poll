@@ -1,0 +1,66 @@
+:root {
+  --bg: #f6f5f1;
+  --card: #ffffff;
+  --ink: #1d1d1f;
+  --muted: #6b6b70;
+  --line: #e3e1da;
+  --accent: #2f5bea;
+  --accent-soft: #e6ecff;
+  --ok: #1f8a4c;
+  --warn: #b5541c;
+  --radius: 14px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  line-height: 1.4;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  border: 0;
+  border-radius: 10px;
+  padding: 12px 18px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+button.secondary { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+input, textarea {
+  font: inherit;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.badge.open { background: #dff3e7; color: var(--ok); }
+.badge.closed { background: #fbe6da; color: var(--warn); }
+.muted { color: var(--muted); }
+.error { color: #c0262d; min-height: 1.4em; }
+
+/* Bar chart shared by projector and professor pages */
+.bars { display: flex; flex-direction: column; gap: 18px; }
+.bar-row .bar-label { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-weight: 600; }
+.bar-track { background: #ebe9e2; border-radius: 10px; overflow: hidden; height: 100%; }
+.bar-fill {
+  height: 100%;
+  width: 0;
+  background: var(--accent);
+  border-radius: 10px;
+  transition: width 0.5s ease;
+}
+.bar-row.leader .bar-fill { background: #1b3fb8; }

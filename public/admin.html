@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Case Poll - Professor</title>
+  <link rel="stylesheet" href="/common.css" />
+  <style>
+    main { max-width: 980px; margin: 0 auto; padding: 24px 18px 48px; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    header { max-width: 980px; margin: 0 auto; padding: 20px 18px 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    header h1 { margin: 0; font-size: 1.4rem; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+    .card h2 { margin: 0 0 14px; font-size: 1.05rem; }
+    label { display: block; font-weight: 600; margin: 12px 0 6px; }
+    textarea { min-height: 140px; resize: vertical; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    .presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+    .presets button { padding: 6px 10px; font-size: 0.85rem; }
+    .bar-track { height: 22px; }
+    #login { max-width: 380px; margin: 18vh auto; }
+    @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div id="login" class="card" hidden>
+    <h2>Professor login</h2>
+    <input id="keyInput" type="password" placeholder="Admin key" />
+    <div class="row"><button id="loginBtn">Enter</button></div>
+    <p class="error" id="loginErr"></p>
+  </div>
+
+  <div id="panel" hidden>
+    <header>
+      <h1>Case Poll: Professor</h1>
+      <div class="row" style="margin:0">
+        <a href="/screen" target="_blank"><button class="secondary">Open projector view</button></a>
+      </div>
+    </header>
+    <main>
+      <section class="card">
+        <h2>New question</h2>
+        <label for="question">Question</label>
+        <input id="question" maxlength="200" placeholder="Should the company enter the Indian market?" />
+        <label for="options">Options (one per line, 2 to 6)</label>
+        <textarea id="options" placeholder="Enter now&#10;Enter through a partner&#10;Wait one year&#10;Do not enter"></textarea>
+        <div class="presets">
+          <span class="muted">Quick fill:</span>
+          <button class="secondary" data-preset="Yes|No|Not sure">Yes / No / Not sure</button>
+          <button class="secondary" data-preset="Strongly agree|Agree|Disagree|Strongly disagree">Agree scale</button>
+        </div>
+        <div class="row"><button id="launch">Launch poll</button></div>
+        <p class="muted" style="font-size:.85rem">Launching replaces the current poll and starts fresh.</p>
+        <p class="error" id="formErr"></p>
+      </section>
+
+      <section class="card">
+        <h2>Live results</h2>
+        <div id="live"><p class="muted">No poll yet.</p></div>
+        <div class="row">
+          <button class="secondary" id="toggle" disabled>Close voting</button>
+          <button class="secondary" id="reset" disabled>Reset votes</button>
+        </div>
+        <p class="error" id="ctrlErr"></p>
+      </section>
+    </main>
+  </div>
+
+  <script src="/shared.js"></script>
+  <script>
+    let adminKey = sessionStorage.getItem('adminKey') || new URLSearchParams(location.search).get('key') || '';
+    let current = null;
+    const $ = (id) => document.getElementById(id);
+
+    async function tryLogin(key) {
+      try {
+        await api('/api/admin/check', { adminKey: key });
+        adminKey = key;
+        sessionStorage.setItem('adminKey', key);
+        $('login').hidden = true;
+        $('panel').hidden = false;
+        connectLive(onState);
+      } catch {
+        $('login').hidden = false;
+        if (key) $('loginErr').textContent = 'Wrong key';
+      }
+    }
+    $('loginBtn').onclick = () => tryLogin($('keyInput').value.trim());
+    $('keyInput').onkeydown = (e) => e.key === 'Enter' && $('loginBtn').click();
+    tryLogin(adminKey);
+
+    document.querySelectorAll('[data-preset]').forEach((b) => {
+      b.onclick = () => ($('options').value = b.dataset.preset.split('|').join('\n'));
+    });
+
+    $('launch').onclick = async () => {
+      $('formErr').textContent = '';
+      const body = { question: $('question').value, options: $('options').value.split('\n') };
+      try {
+        await api('/api/admin/poll', { method: 'POST', body, adminKey });
+      } catch (err) {
+        $('formErr').textContent = err.message;
+      }
+    };
+
+    async function control(path) {
+      $('ctrlErr').textContent = '';
+      try { await api(path, { method: 'POST', adminKey }); }
+      catch (err) { $('ctrlErr').textContent = err.message; }
+    }
+    $('toggle').onclick = () => control(current.poll.status === 'open' ? '/api/admin/close' : '/api/admin/open');
+    $('reset').onclick = () => confirmReset() && control('/api/admin/reset');
+    function confirmReset() { return window.confirm('Clear all votes for this question?'); }
+
+    function onState(state) {
+      current = state;
+      const poll = state.poll;
+      $('toggle').disabled = $('reset').disabled = !poll;
+      if (!poll) return;
+      $('toggle').textContent = poll.status === 'open' ? 'Close voting' : 'Reopen voting';
+      let live = $('live');
+      if (live.dataset.poll !== poll.id) {
+        live.dataset.poll = poll.id;
+        live.innerHTML = `
+          <p><span class="badge" id="badge"></span> <strong>${escapeHtml(poll.question)}</strong></p>
+          <div class="bars" id="liveBars"></div>
+          <p class="muted" id="liveTotal"></p>`;
+      }
+      $('badge').className = 'badge ' + poll.status;
+      $('badge').textContent = poll.status;
+      renderBars($('liveBars'), poll);
+      $('liveTotal').textContent = `${poll.totalVotes} vote${poll.totalVotes === 1 ? '' : 's'}`;
+    }
+  </script>
+</body>
+</html>

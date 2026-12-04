@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Case Poll - Vote</title>
+  <link rel="stylesheet" href="/common.css" />
+  <style>
+    main { max-width: 520px; margin: 0 auto; padding: 24px 18px 40px; }
+    h1 { font-size: 1.4rem; margin: 12px 0 20px; }
+    .options { display: flex; flex-direction: column; gap: 12px; }
+    .option {
+      text-align: left;
+      background: var(--card);
+      color: var(--ink);
+      border: 2px solid var(--line);
+      padding: 18px;
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+    .option.chosen { border-color: var(--accent); background: var(--accent-soft); }
+    .option.chosen::after { content: "  ✓"; color: var(--accent); }
+    .status { margin-top: 18px; font-weight: 600; }
+    .waiting { text-align: center; margin-top: 30vh; }
+    .conn { position: fixed; bottom: 10px; right: 12px; font-size: 0.75rem; }
+  </style>
+</head>
+<body>
+  <main id="app"><p class="waiting muted">Connecting...</p></main>
+  <div class="conn muted" id="conn"></div>
+
+  <script src="/shared.js"></script>
+  <script>
+    // Each phone gets a random id so one phone = one vote (it can change its vote).
+    function getVoterId() {
+      let id = localStorage.getItem('voterId');
+      if (!id) {
+        id = (crypto.randomUUID && crypto.randomUUID()) || String(Math.random()).slice(2) + Date.now();
+        localStorage.setItem('voterId', id);
+      }
+      return id;
+    }
+    const voterId = getVoterId();
+    const app = document.getElementById('app');
+    let current = null;
+    let message = '';
+
+    function myVote(pollId) { return localStorage.getItem('vote:' + pollId); }
+
+    function render() {
+      const poll = current && current.poll;
+      if (!poll) {
+        app.innerHTML = '<p class="waiting muted">Waiting for the professor to start a poll...</p>';
+        return;
+      }
+      const chosen = myVote(poll.id);
+      const open = poll.status === 'open';
+      app.innerHTML = `
+        <span class="badge ${poll.status}">${open ? 'Voting open' : 'Voting closed'}</span>
+        <h1>${escapeHtml(poll.question)}</h1>
+        <div class="options">
+          ${poll.options.map((o) => `
+            <button class="option ${chosen === o.id ? 'chosen' : ''}" data-id="${o.id}" ${open ? '' : 'disabled'}>
+              ${escapeHtml(o.text)}
+            </button>`).join('')}
+        </div>
+        <p class="status">${message || (chosen ? 'Vote recorded. Tap another option to change it.' : open ? 'Tap an option to vote.' : '')}</p>
+      `;
+    }
+
+    app.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.option');
+      if (!btn || !current || !current.poll) return;
+      const poll = current.poll;
+      try {
+        await api('/api/vote', { method: 'POST', body: { pollId: poll.id, optionId: btn.dataset.id, voterId } });
+        localStorage.setItem('vote:' + poll.id, btn.dataset.id);
+        message = '';
+      } catch (err) {
+        message = err.message;
+      }
+      render();
+    });
+
+    connectLive(
+      (state) => {
+        if (!current || !current.poll || !state.poll || current.poll.id !== state.poll.id) message = '';
+        current = state;
+        render();
+      },
+      (ok) => (document.getElementById('conn').textContent = ok ? '' : 'Reconnecting...')
+    );
+  </script>
+</body>
+</html>
