@@ -21,16 +21,22 @@
     .option.chosen { border-color: var(--accent); background: var(--accent-soft); }
     .option.chosen::after { content: "  ✓"; color: var(--accent); }
     .status { margin-top: 18px; font-weight: 600; }
+    .results { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .results h2 { font-size: 1rem; margin: 0 0 12px; }
+    .results .bar-track { height: 16px; }
+    .results .bars { gap: 12px; }
     .waiting { text-align: center; margin-top: 30vh; }
     .conn { position: fixed; bottom: 10px; right: 12px; font-size: 0.75rem; }
   </style>
 </head>
 <body>
+  <nav id="nav"></nav>
   <main id="app"><p class="waiting muted">Connecting...</p></main>
   <div class="conn muted" id="conn"></div>
 
   <script src="/shared.js"></script>
   <script>
+    renderNav('vote');
     // Each phone gets a random id so one phone = one vote (it can change its vote).
     function getVoterId() {
       let id = localStorage.getItem('voterId');
@@ -44,28 +50,42 @@
     const app = document.getElementById('app');
     let current = null;
     let message = '';
+    let shownPollId = null;
 
     function myVote(pollId) { return localStorage.getItem('vote:' + pollId); }
 
     function render() {
       const poll = current && current.poll;
       if (!poll) {
+        shownPollId = null;
         app.innerHTML = '<p class="waiting muted">Waiting for the professor to start a poll...</p>';
         return;
       }
       const chosen = myVote(poll.id);
       const open = poll.status === 'open';
-      app.innerHTML = `
-        <span class="badge ${poll.status}">${open ? 'Voting open' : 'Voting closed'}</span>
-        <h1>${escapeHtml(poll.question)}</h1>
-        <div class="options">
-          ${poll.options.map((o) => `
-            <button class="option ${chosen === o.id ? 'chosen' : ''}" data-id="${o.id}" ${open ? '' : 'disabled'}>
-              ${escapeHtml(o.text)}
-            </button>`).join('')}
-        </div>
-        <p class="status">${message || (chosen ? 'Vote recorded. Tap another option to change it.' : open ? 'Tap an option to vote.' : '')}</p>
-      `;
+      if (shownPollId !== poll.id) {
+        shownPollId = poll.id;
+        app.innerHTML = `
+          <span class="badge" id="badge"></span>
+          <h1>${escapeHtml(poll.question)}</h1>
+          <div class="options">
+            ${poll.options.map((o) => `<button class="option" data-id="${o.id}">${escapeHtml(o.text)}</button>`).join('')}
+          </div>
+          <p class="status" id="msg"></p>
+          <div class="results" id="results" hidden><h2>Class results</h2><div class="bars" id="bars"></div></div>`;
+      }
+      const badge = document.getElementById('badge');
+      badge.className = 'badge ' + poll.status;
+      badge.textContent = open ? 'Voting open' : 'Voting closed';
+      app.querySelectorAll('.option').forEach((b) => {
+        b.classList.toggle('chosen', chosen === b.dataset.id);
+        b.disabled = !open;
+      });
+      document.getElementById('msg').textContent =
+        message || (chosen ? (open ? 'Vote recorded. Tap another option to change it.' : 'Your vote is in.') : open ? 'Tap an option to vote.' : '');
+      const resultsBox = document.getElementById('results');
+      resultsBox.hidden = !poll.resultsVisible;
+      if (poll.resultsVisible) renderBars(document.getElementById('bars'), poll);
     }
 
     app.addEventListener('click', async (e) => {
@@ -83,6 +103,7 @@
     });
 
     connectLive(
+      '/api/stream',
       (state) => {
         if (!current || !current.poll || !state.poll || current.poll.id !== state.poll.id) message = '';
         current = state;

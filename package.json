@@ -5,12 +5,13 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test test/pollStore.test.js"
+    "test": "node --test test/pollStore.test.js test/server.test.js"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
+    "dotenv": "^18.0.10",
     "express": "^4.21.2",
     "qrcode": "^1.5.4"
   }
